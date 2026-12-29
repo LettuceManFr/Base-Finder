@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "lettucebasefinder",
+  "version": "${version}",
+  "name": "Lettuce Base Finder",
+  "description": "Highlights blocks that differ from what one seed generates.",
+  "environment": "client",
+  "entrypoints": { "client": ["com.lettuce.basefinder.BaseFinder"] },
+  "mixins": ["lettucebasefinder.mixins.json"],
+  "depends": { "fabricloader": ">=0.19.1", "minecraft": "~26.2", "java": ">=25", "fabric-api": "*" }
+}
