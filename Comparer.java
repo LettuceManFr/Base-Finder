@@ -16,6 +16,21 @@ final class Comparer {
     private static final Set<String> NATURAL = Set.of("stone", "deepslate", "granite", "diorite", "andesite",
             "tuff", "dirt", "grass_block", "gravel", "sand", "coarse_dirt", "podzol");
 
+    private static final Set<String> DECOR = Set.of("snow", "vine", "leaf_litter", "wildflowers", "pink_petals",
+            "moss_carpet", "pale_moss_carpet", "pale_hanging_moss", "glow_lichen", "hanging_roots", "sugar_cane",
+            "bamboo", "cactus_flower", "brown_mushroom", "red_mushroom", "cocoa", "bee_nest", "big_dripleaf",
+            "big_dripleaf_stem", "small_dripleaf", "spore_blossom", "cave_vines", "cave_vines_plant");
+
+    private static boolean water(String n) {
+        return n.equals("water") || n.equals("bubble_column") || n.contains("kelp") || n.contains("seagrass");
+    }
+
+    // natural trunks only, so stripped logs and planks in builds still show
+    private static boolean tree(String n) {
+        return !n.startsWith("stripped_") && (n.endsWith("_log") || n.endsWith("_leaves")
+                || n.endsWith("mushroom_block") || n.equals("mushroom_stem"));
+    }
+
     record Hit(BlockPos pos, int color) {}
 
     private static String name(Block b) { return BuiltInRegistries.BLOCK.getKey(b).getPath(); }
@@ -28,7 +43,7 @@ final class Comparer {
     private static boolean noise(BlockState s) {
         Block b = s.getBlock();
         return !s.getFluidState().isEmpty() || s.is(BlockTags.LEAVES) || b instanceof VegetationBlock
-                || name(b).equals("snow") || name(b).equals("vine");
+                || DECOR.contains(name(b));
     }
 
     // skibidi semicolon
@@ -47,6 +62,8 @@ final class Comparer {
                     BlockState was = expected.defaultBlockState();
                     String a = name(actual), e = name(expected);
                     if (ore(a) || ore(e)) continue;
+                    if (water(a) || water(e)) continue;
+                    if (tree(a) || tree(e)) continue;
                     if (NATURAL.contains(a) && NATURAL.contains(e)) continue;
                     boolean wasEmpty = was.isAir() || noise(was);
                     boolean isEmpty = now.isAir() || noise(now);
