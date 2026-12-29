@@ -57,6 +57,7 @@ final class SeedScreen extends Screen {
         toggle(side, y + 100, "Dirt", () -> Config.dirt, () -> Config.dirt = !Config.dirt);
         toggle(side, y + 124, "Trees", () -> Config.trees, () -> Config.trees = !Config.trees);
         toggle(side, y + 148, "Sand", () -> Config.sand, () -> Config.sand = !Config.sand);
+        toggle(side, y + 172, "Caves", () -> Config.caves, () -> Config.caves = !Config.caves);
         reads = line(y + 98);
         server = line(y + 112);
         generator = line(y + 126);

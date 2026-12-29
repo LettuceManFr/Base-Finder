@@ -55,6 +55,21 @@ final class Comparer {
         return false;
     }
 
+    private static final Set<String> CAVE_DECOR = Set.of("moss_block", "pale_moss_block", "azalea",
+            "flowering_azalea", "clay", "dripstone_block", "pointed_dripstone", "cobweb", "magma_block",
+            "amethyst_block", "budding_amethyst", "amethyst_cluster", "small_amethyst_bud", "medium_amethyst_bud",
+            "large_amethyst_bud");
+    private static final Set<String> CAVE_STONE = Set.of("stone", "deepslate", "granite", "diorite", "andesite",
+            "tuff", "dirt", "calcite", "smooth_basalt", "infested_stone", "infested_deepslate");
+
+    private static boolean caveDecor(String n) {
+        return CAVE_DECOR.contains(n) || n.startsWith("sculk");
+    }
+
+    private static boolean caveStone(String n) {
+        return CAVE_STONE.contains(n);
+    }
+
     record Hit(BlockPos pos, int color) {}
 
     private static String name(Block b) { return BuiltInRegistries.BLOCK.getKey(b).getPath(); }
@@ -97,6 +112,13 @@ final class Comparer {
                     // hide a category only when nothing else is involved, so a build in its place still shows
                     if (hidden(e, wasEmpty) && hidden(a, isEmpty)) continue;
                     if (wasEmpty ? !Config.added : isEmpty ? !Config.missing : !Config.swapped) continue;
+                    if (!Config.caves) {
+                        // growth and cave decoration never lines up, in either direction
+                        if ((wasEmpty || caveDecor(e) || caveStone(e)) && (isEmpty || caveDecor(a) || caveStone(a))
+                                && (caveDecor(a) || caveDecor(e))) continue;
+                        // extra or swapped stone underground is generation noise; mined-out stone still shows
+                        if (y < 60 && caveStone(a) && (wasEmpty || caveStone(e))) continue;
+                    }
                     hits.add(new Hit(pos.immutable(), wasEmpty ? ADDED : isEmpty ? MISSING : SWAPPED));
                 }
             }
