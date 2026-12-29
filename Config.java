@@ -11,12 +11,19 @@ final class Config {
     static long seed;
     static boolean hasSeed, seedCheck = true;
     static int minY = 8;
+    static boolean added = true, missing = true, swapped = true, dirt = true, sand = true, trees = false;
 
     // if ur reading this go outside
     static void load() {
         Properties p = new Properties();
         try (Reader r = Files.newBufferedReader(DIR.resolve("config.properties"))) {
             p.load(r);
+            added = flag(p, "added", true);
+            missing = flag(p, "missing", true);
+            swapped = flag(p, "swapped", true);
+            dirt = flag(p, "dirt", true);
+            sand = flag(p, "sand", true);
+            trees = flag(p, "trees", false);
             hasSeed = p.containsKey("seed");
             seed = Long.parseLong(p.getProperty("seed", "0"));
             seedCheck = Boolean.parseBoolean(p.getProperty("seedCheck", "true"));
@@ -24,10 +31,20 @@ final class Config {
         } catch (IOException | NumberFormatException ignored) {}
     }
 
+    private static boolean flag(Properties p, String key, boolean fallback) {
+        return Boolean.parseBoolean(p.getProperty(key, Boolean.toString(fallback)));
+    }
+
     static void save() {
         Properties p = new Properties();
         if (hasSeed) p.setProperty("seed", Long.toString(seed));
         p.setProperty("seedCheck", Boolean.toString(seedCheck));
+        p.setProperty("added", Boolean.toString(added));
+        p.setProperty("missing", Boolean.toString(missing));
+        p.setProperty("swapped", Boolean.toString(swapped));
+        p.setProperty("dirt", Boolean.toString(dirt));
+        p.setProperty("sand", Boolean.toString(sand));
+        p.setProperty("trees", Boolean.toString(trees));
         p.setProperty("minY", Integer.toString(minY));
         try {
             Files.createDirectories(DIR);

@@ -31,6 +31,30 @@ final class Comparer {
                 || n.endsWith("mushroom_block") || n.equals("mushroom_stem"));
     }
 
+    private static final Set<String> FLOW_MADE = Set.of("cobblestone", "stone", "obsidian", "basalt");
+    private static final Set<String> DIRT = Set.of("dirt", "grass_block", "coarse_dirt", "podzol", "rooted_dirt",
+            "mud", "dirt_path");
+    private static final Set<String> SAND = Set.of("sand", "red_sand", "suspicious_sand");
+
+    private static boolean hidden(String n, boolean empty) {
+        return empty || (!Config.dirt && DIRT.contains(n)) || (!Config.sand && SAND.contains(n))
+                || (!Config.trees && tree(n));
+    }
+
+    // did the seed put water or lava within two blocks of here? (same chunk only)
+    private static boolean nearFluid(Reference.Data ref, int x, int y, int z) {
+        for (int dy = -1; dy <= 2; dy++)
+            for (int dz = -2; dz <= 2; dz++)
+                for (int dx = -2; dx <= 2; dx++) {
+                    int nx = x + dx, ny = y + dy, nz = z + dz;
+                    if (nx < 0 || nx > 15 || nz < 0 || nz > 15 || ny < ref.minY() || ny > ref.maxY()) continue;
+                    int i = ((ny - ref.minY()) * 16 + nz) * 16 + nx;
+                    if (!BuiltInRegistries.BLOCK.byId(ref.blocks()[i] & 0xFFFF).defaultBlockState().getFluidState().isEmpty())
+                        return true;
+                }
+        return false;
+    }
+
     record Hit(BlockPos pos, int color) {}
 
     private static String name(Block b) { return BuiltInRegistries.BLOCK.getKey(b).getPath(); }
@@ -62,12 +86,17 @@ final class Comparer {
                     BlockState was = expected.defaultBlockState();
                     String a = name(actual), e = name(expected);
                     if (ore(a) || ore(e)) continue;
-                    if (water(a) || water(e)) continue;
-                    if (tree(a) || tree(e)) continue;
+                    if (water(a) || water(e) || a.equals("lava") || e.equals("lava")) continue;
+                    // gravel falls once the server ticks the chunk, the generator copy never does
+                    if (a.endsWith("gravel") || e.endsWith("gravel")) continue;
+                    if (FLOW_MADE.contains(a) && nearFluid(ref, x, y, z)) continue;
                     if (NATURAL.contains(a) && NATURAL.contains(e)) continue;
                     boolean wasEmpty = was.isAir() || noise(was);
                     boolean isEmpty = now.isAir() || noise(now);
                     if (wasEmpty && isEmpty) continue;
+                    // hide a category only when nothing else is involved, so a build in its place still shows
+                    if (hidden(e, wasEmpty) && hidden(a, isEmpty)) continue;
+                    if (wasEmpty ? !Config.added : isEmpty ? !Config.missing : !Config.swapped) continue;
                     hits.add(new Hit(pos.immutable(), wasEmpty ? ADDED : isEmpty ? MISSING : SWAPPED));
                 }
             }

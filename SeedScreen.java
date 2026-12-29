@@ -20,14 +20,16 @@ final class SeedScreen extends Screen {
     private final Consumer<Long> onSeed;
     private final Runnable onToggle;
     private final Supplier<Boolean> enabled;
+    private final Runnable onFilter;
     private EditBox box;
     private StringWidget reads, server, generator;
 
-    SeedScreen(Consumer<Long> onSeed, Runnable onToggle, Supplier<Boolean> enabled) {
+    SeedScreen(Consumer<Long> onSeed, Runnable onToggle, Supplier<Boolean> enabled, Runnable onFilter) {
         super(Component.literal("Lettuce Base Finder"));
         this.onSeed = onSeed;
         this.onToggle = onToggle;
         this.enabled = enabled;
+        this.onFilter = onFilter;
     }
 
     @Override
@@ -48,6 +50,13 @@ final class SeedScreen extends Screen {
             onToggle.run();
             b.setMessage(label());
         }).bounds(x, y + 70, 200, 20).build());
+        int side = width / 2 + 134;
+        toggle(side, y + 20, "Added", () -> Config.added, () -> Config.added = !Config.added);
+        toggle(side, y + 44, "Missing", () -> Config.missing, () -> Config.missing = !Config.missing);
+        toggle(side, y + 68, "Swapped", () -> Config.swapped, () -> Config.swapped = !Config.swapped);
+        toggle(side, y + 100, "Dirt", () -> Config.dirt, () -> Config.dirt = !Config.dirt);
+        toggle(side, y + 124, "Trees", () -> Config.trees, () -> Config.trees = !Config.trees);
+        toggle(side, y + 148, "Sand", () -> Config.sand, () -> Config.sand = !Config.sand);
         reads = line(y + 98);
         server = line(y + 112);
         generator = line(y + 126);
@@ -63,6 +72,19 @@ final class SeedScreen extends Screen {
             }).bounds(x, y + 180, 200, 20).build());
         }
         tick();
+    }
+
+    private void toggle(int x, int y, String name, Supplier<Boolean> value, Runnable flip) {
+        addRenderableWidget(Button.builder(onOff(name, value.get()), b -> {
+            flip.run();
+            Config.save();
+            onFilter.run();
+            b.setMessage(onOff(name, value.get()));
+        }).bounds(x, y, 96, 20).build());
+    }
+
+    private static Component onOff(String name, boolean on) {
+        return Component.literal(name + ": " + (on ? "ON" : "OFF"));
     }
 
     @Override

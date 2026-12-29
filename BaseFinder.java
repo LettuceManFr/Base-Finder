@@ -52,7 +52,7 @@ public final class BaseFinder implements ClientModInitializer {
                     Config.save();
                     warned = false;
                     reset();
-                }, () -> enabled = !enabled, () -> enabled));
+                }, () -> enabled = !enabled, () -> enabled, this::reset));
             }
             tick(mc);
         });
