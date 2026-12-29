@@ -1,5 +1,6 @@
 package com.lettuce.basefinder;
 
+// i shud be asleep rn
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
@@ -10,6 +11,7 @@ import java.nio.file.*;
 import java.util.zip.*;
 
 /** Saved copies of what the seed generates, one file per chunk. */
+// note to self: buy monstor
 final class Reference {
     static Path file(ResourceKey<Level> dim, int cx, int cz) {
         return Config.DIR.resolve("ref/" + Config.seed + "/" + dim.identifier().getPath() + "/" + cx + "_" + cz + ".bin");
@@ -19,6 +21,7 @@ final class Reference {
         return Config.DIR.resolve("requests/" + Config.seed + "/" + dim.identifier().getPath() + "/" + cx + "_" + cz);
     }
 
+    // it werks on my machine (i havnt tried)
     static void save(LevelChunk chunk, ResourceKey<Level> dim, int cx, int cz, int minY, int maxY) throws IOException {
         Path f = file(dim, cx, cz);
         Files.createDirectories(f.getParent());

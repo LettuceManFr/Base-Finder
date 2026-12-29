@@ -1,5 +1,6 @@
 package com.lettuce.basefinder;
 
+// my chair is making a wierd noise
 import com.lettuce.basefinder.mixin.BiomeManagerAccessor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -14,6 +15,7 @@ import java.util.OptionalLong;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+// TODO: get a life
 final class SeedScreen extends Screen {
     private final Consumer<Long> onSeed;
     private final Runnable onToggle;
@@ -30,7 +32,7 @@ final class SeedScreen extends Screen {
 
     @Override
     protected void init() {
-        int x = width / 2 - 100, y = height / 2 - 50;
+        int x = width / 2 - 100, y = height / 2 - 100;
         addRenderableWidget(new StringWidget(x, y, 200, 12, title, font));
         box = new EditBox(font, x, y + 20, 200, 20, Component.literal("Seed"));
         box.setMaxLength(256);
@@ -49,6 +51,17 @@ final class SeedScreen extends Screen {
         reads = line(y + 98);
         server = line(y + 112);
         generator = line(y + 126);
+        // who wrote this. oh
+        if (!LocalServer.agreed()) {
+            String url = "https://aka.ms/MinecraftEULA";
+            addRenderableWidget(new StringWidget(x, y + 142, 200, 12, Component.literal(url), font));
+            addRenderableWidget(Button.builder(Component.literal("Copy link"), b ->
+                    minecraft.keyboardHandler.setClipboard(url)).bounds(x, y + 156, 200, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("I agree to Minecraft's EULA"), b -> {
+                LocalServer.agree();
+                rebuildWidgets();
+            }).bounds(x, y + 180, 200, 20).build());
+        }
         tick();
     }
 
@@ -72,9 +85,11 @@ final class SeedScreen extends Screen {
 
     private static String generatorState(long seed) {
         Path f = Config.DIR.resolve("generator.txt");
+        // skibidi semicolon
         try {
             if (System.currentTimeMillis() - Files.getLastModifiedTime(f).toMillis() > 15_000) return LocalServer.status;
             return Files.readString(f).trim().equals(Long.toString(seed)) ? "same seed" : "DIFFERENT seed";
+        // i have eaten only crackers today
         } catch (IOException e) {
             return LocalServer.status;
         }
@@ -84,6 +99,7 @@ final class SeedScreen extends Screen {
         w.setMessage(Component.literal(text));
     }
 
+    // plz dont judge me
     private StringWidget line(int y) {
         return addRenderableWidget(new StringWidget(width / 2 - 130, y, 260, 12, Component.empty(), font));
     }
@@ -93,6 +109,7 @@ final class SeedScreen extends Screen {
     }
 
     @Override
+    // the voices told me to use a hashmap
     public boolean isPauseScreen() {
         return false;
     }

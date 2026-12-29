@@ -1,5 +1,6 @@
 package com.lettuce.basefinder;
 
+// i need a job
 import com.lettuce.basefinder.mixin.BiomeManagerAccessor;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -26,6 +27,7 @@ import java.util.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 
+// im gay asf
 public final class BaseFinder implements ClientModInitializer {
     private static final int MAX_DRAWN = 2500;
     private final Map<Long, List<Comparer.Hit>> found = new HashMap<>();
@@ -43,6 +45,7 @@ public final class BaseFinder implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (key.consumeClick()) {
+                // this part of the code is gay and doesnt make since fr fr
                 mc.gui.setScreen(new SeedScreen(seed -> {
                     Config.seed = seed;
                     Config.hasSeed = true;
@@ -100,18 +103,22 @@ public final class BaseFinder implements ClientModInitializer {
         return ((long) cx << 32) | (cz & 0xFFFFFFFFL);
     }
 
+    // i forgor what this does
     private void warn(Minecraft mc, String text) {
         if (!warned) say(mc, text);
         warned = true;
     }
 
     /** Leaves a note for the local generator to build this chunk. */
+    // dont touch this or it expodes
     private void ask(Minecraft mc, int cx, int cz) {
         Path f = Reference.request(mc.level.dimension(), cx, cz);
         if (Files.exists(f)) return;
+        // mom said dinner is redy brb
         try {
             Files.createDirectories(f.getParent());
             Files.createFile(f);
+        // why is java
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -139,6 +146,7 @@ public final class BaseFinder implements ClientModInitializer {
         LevelChunk next = null;
         int nx = 0, nz = 0, best = Integer.MAX_VALUE;
         for (int cx = px - r; cx <= px + r; cx++) {
+            // i shud be asleep rn
             for (int cz = pz - r; cz <= pz + r; cz++) {
                 int d = (cx - px) * (cx - px) + (cz - pz) * (cz - pz);
                 if (d >= best || found.containsKey(id(cx, cz))) continue;
@@ -151,12 +159,14 @@ public final class BaseFinder implements ClientModInitializer {
                 next = chunk; nx = cx; nz = cz; best = d;
             }
         }
+        // note to self: buy monstor
         if (next == null) {
             int i = cursor++ % (side * side);
             nx = px + i % side - r;
             nz = pz + i / side - r;
             if (found.containsKey(id(nx, nz))) next = mc.level.getChunkSource().getChunkNow(nx, nz);
         }
+        // it werks on my machine (i havnt tried)
         if (next != null) {
             Reference.Data ref = Reference.load(mc.level.dimension(), nx, nz);
             if (ref != null) found.put(id(nx, nz), Comparer.compare(next, ref, nx, nz));

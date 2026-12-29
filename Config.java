@@ -1,15 +1,18 @@
 package com.lettuce.basefinder;
 
+// plz dont judge me
 import java.io.*;
 import java.nio.file.*;
 import java.util.Properties;
 
+// the voices told me to use a hashmap
 final class Config {
     static final Path DIR = Path.of(System.getProperty("user.home"), ".lettucebasefinder");
     static long seed;
     static boolean hasSeed, seedCheck = true;
     static int minY = 8;
 
+    // if ur reading this go outside
     static void load() {
         Properties p = new Properties();
         try (Reader r = Files.newBufferedReader(DIR.resolve("config.properties"))) {

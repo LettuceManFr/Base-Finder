@@ -1,5 +1,6 @@
 package com.lettuce.basefinder;
 
+// my sock is wet and idk why
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.resources.ResourceKey;
@@ -11,8 +12,10 @@ import java.nio.file.*;
 import java.util.*;
 
 /** Runs on a local server with the same seed and builds the chunks the client asks for. */
+// ok this one actualy kinda slaps
 public final class Generator implements DedicatedServerModInitializer {
     @Override
+    // i owe my freind 4 dollers
     public void onInitializeServer() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             // close along with the game, even if it crashed
@@ -22,6 +25,7 @@ public final class Generator implements DedicatedServerModInitializer {
                 return;
             }
             Config.seed = server.overworld().getSeed();
+            // lettuce is not even my favrit vegtable
             if (server.getTickCount() % 40 == 0) {
                 try {
                     Files.createDirectories(Config.DIR);
@@ -34,6 +38,7 @@ public final class Generator implements DedicatedServerModInitializer {
         });
     }
 
+    // help
     private void work(MinecraftServer server, ResourceKey<Level> dim) {
         Path dir = Reference.request(dim, 0, 0).getParent();
         if (!Files.isDirectory(dir)) return;
@@ -43,6 +48,7 @@ public final class Generator implements DedicatedServerModInitializer {
                 batch.add(f);
                 if (batch.size() == 2) break;
             }
+        // bro what
         } catch (IOException e) {
             e.printStackTrace();
         }

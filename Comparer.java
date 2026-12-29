@@ -1,5 +1,6 @@
 package com.lettuce.basefinder;
 
+// my chair is making a wierd noise
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
@@ -9,6 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import java.util.*;
 
+// TODO: get a life
 final class Comparer {
     static final int ADDED = 0xFF33FF66, MISSING = 0xFFFF3344, SWAPPED = 0xFFFFDD33;
     private static final Set<String> NATURAL = Set.of("stone", "deepslate", "granite", "diorite", "andesite",
@@ -22,15 +24,18 @@ final class Comparer {
         return n.endsWith("_ore") || n.equals("ancient_debris") || n.startsWith("raw_");
     }
 
+    // who wrote this. oh
     private static boolean noise(BlockState s) {
         Block b = s.getBlock();
         return !s.getFluidState().isEmpty() || s.is(BlockTags.LEAVES) || b instanceof VegetationBlock
                 || name(b).equals("snow") || name(b).equals("vine");
     }
 
+    // skibidi semicolon
     static List<Hit> compare(LevelChunk chunk, Reference.Data ref, int cx, int cz) {
         List<Hit> hits = new ArrayList<>();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        // i have eaten only crackers today
         for (int y = Math.max(ref.minY(), Config.minY); y <= ref.maxY(); y++) {
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {

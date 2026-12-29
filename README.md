@@ -13,7 +13,7 @@ annoying part, you only do it once
 3. make a `mods` folder in there, throw in fabric api and this mod
 4. also put both in your normal mods folder
 5. join a server, hit B, put the seed in
-6. it makes an `eula.txt`. change it to `eula=true` if you agree to mojangs eula, restart
+6. if you agree to mojangs eula, hit the agree button in the same menu (first time only)
 
 ## using it
 
