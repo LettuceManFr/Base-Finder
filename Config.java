@@ -1,15 +1,14 @@
 package com.lettuce.basefinder;
 
-import net.fabricmc.loader.api.FabricLoader;
 import java.io.*;
 import java.nio.file.*;
 import java.util.Properties;
 
 final class Config {
-    static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("lettucebasefinder");
+    static final Path DIR = Path.of(System.getProperty("user.home"), ".lettucebasefinder");
     static long seed;
     static boolean hasSeed, seedCheck = true;
-    static int minY = 8, range = 6;
+    static int minY = 8;
 
     static void load() {
         Properties p = new Properties();
@@ -19,7 +18,6 @@ final class Config {
             seed = Long.parseLong(p.getProperty("seed", "0"));
             seedCheck = Boolean.parseBoolean(p.getProperty("seedCheck", "true"));
             minY = Integer.parseInt(p.getProperty("minY", "8"));
-            range = Integer.parseInt(p.getProperty("range", "6"));
         } catch (IOException | NumberFormatException ignored) {}
     }
 
@@ -28,7 +26,6 @@ final class Config {
         if (hasSeed) p.setProperty("seed", Long.toString(seed));
         p.setProperty("seedCheck", Boolean.toString(seedCheck));
         p.setProperty("minY", Integer.toString(minY));
-        p.setProperty("range", Integer.toString(range));
         try {
             Files.createDirectories(DIR);
             try (Writer w = Files.newBufferedWriter(DIR.resolve("config.properties"))) { p.store(w, null); }

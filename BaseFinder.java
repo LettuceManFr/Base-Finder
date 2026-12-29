@@ -11,16 +11,16 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import org.lwjgl.glfw.GLFW;
+import java.io.IOException;
+import java.nio.file.*;
 import java.util.*;
 
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
@@ -29,13 +29,9 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 public final class BaseFinder implements ClientModInitializer {
     private static final int MAX_DRAWN = 2500;
     private final Map<Long, List<Comparer.Hit>> found = new HashMap<>();
-    private final ArrayDeque<int[]> toGenerate = new ArrayDeque<>();
     private List<Comparer.Hit> drawn = List.of();
-    private volatile boolean generating;
-    private boolean enabled;
+    private boolean enabled = true, warned;
     private Object lastLevel;
-    private IntegratedServer genServer;
-    private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> genDim;
     private int ticks, cursor;
 
     @Override
@@ -47,8 +43,13 @@ public final class BaseFinder implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (key.consumeClick()) {
-                enabled = !enabled;
-                say(mc, enabled ? "ON" : "OFF");
+                mc.gui.setScreen(new SeedScreen(seed -> {
+                    Config.seed = seed;
+                    Config.hasSeed = true;
+                    Config.save();
+                    warned = false;
+                    reset();
+                }, () -> enabled = !enabled, () -> enabled));
             }
             tick(mc);
         });
@@ -73,19 +74,10 @@ public final class BaseFinder implements ClientModInitializer {
                     reset();
                     return saved(c.getSource().getClient(), "Ignoring everything below Y " + Config.minY);
                 })))
-                .then(literal("range").then(argument("chunks", IntegerArgumentType.integer(1, 16)).executes(c -> {
-                    Config.range = IntegerArgumentType.getInteger(c, "chunks");
-                    reset();
-                    return saved(c.getSource().getClient(), "Range " + Config.range + " chunks");
-                })))
                 .then(literal("seedcheck").executes(c -> {
                     Config.seedCheck = !Config.seedCheck;
                     return saved(c.getSource().getClient(), "Seed check " + (Config.seedCheck ? "on" : "off"));
-                }))
-                .then(literal("generate").then(argument("radius", IntegerArgumentType.integer(1, 32)).executes(c -> {
-                    generate(c.getSource().getClient(), IntegerArgumentType.getInteger(c, "radius"));
-                    return 1;
-                })))));
+                }))));
     }
 
     private int saved(Minecraft mc, String text) {
@@ -104,66 +96,71 @@ public final class BaseFinder implements ClientModInitializer {
         cursor = 0;
     }
 
-    private void generate(Minecraft mc, int radius) {
-        IntegratedServer server = mc.getSingleplayerServer();
-        if (server == null) { say(mc, "Run this in a singleplayer world made with your seed."); return; }
-        ServerLevel level = server.getLevel(mc.level.dimension());
-        if (!Config.hasSeed || level.getSeed() != Config.seed) {
-            say(mc, "This world's seed doesn't match. Use /lbf seed <number>, then make a world with it.");
-            return;
-        }
-        toGenerate.clear();
-        genServer = server;
-        genDim = mc.level.dimension();
-        int px = mc.player.getBlockX() >> 4, pz = mc.player.getBlockZ() >> 4;
-        for (int x = -radius; x <= radius; x++)
-            for (int z = -radius; z <= radius; z++) toGenerate.add(new int[]{px + x, pz + z});
-        say(mc, "Saving " + toGenerate.size() + " chunks. Stay in this world until it says done.");
+    private static long id(int cx, int cz) {
+        return ((long) cx << 32) | (cz & 0xFFFFFFFFL);
     }
 
-    private void generateStep(Minecraft mc) {
-        if (toGenerate.isEmpty() || generating) return;
-        if (mc.getSingleplayerServer() != genServer) { toGenerate.clear(); return; }
-        int[] c = toGenerate.poll();
-        generating = true;
-        genServer.execute(() -> {
-            try {
-                ServerLevel level = genServer.getLevel(genDim);
-                Reference.save(level.getChunk(c[0], c[1]), genDim, c[0], c[1], level.getMinY(), level.getMaxY());
-            } catch (Exception e) {
-                e.printStackTrace();
-                mc.execute(() -> say(mc, "Failed to save a chunk, check the log."));
-            } finally {
-                generating = false;
-                if (toGenerate.isEmpty()) mc.execute(() -> say(mc, "Done. Join the server and press B."));
-            }
-        });
+    private void warn(Minecraft mc, String text) {
+        if (!warned) say(mc, text);
+        warned = true;
+    }
+
+    /** Leaves a note for the local generator to build this chunk. */
+    private void ask(Minecraft mc, int cx, int cz) {
+        Path f = Reference.request(mc.level.dimension(), cx, cz);
+        if (Files.exists(f)) return;
+        try {
+            Files.createDirectories(f.getParent());
+            Files.createFile(f);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     private void tick(Minecraft mc) {
-        if (mc.level != lastLevel) { lastLevel = mc.level; reset(); }
+        if (mc.level != lastLevel) { lastLevel = mc.level; warned = false; reset(); }
         if (mc.level == null || mc.player == null) return;
-        generateStep(mc);
-        if (!enabled || ++ticks % 2 != 0) return;
+        ticks++;
+        if (!enabled) return;
 
-        if (!Config.hasSeed) { enabled = false; say(mc, "Set your seed first: /lbf seed <number>"); return; }
+        if (!Config.hasSeed) { warn(mc, "Press B and enter your seed."); return; }
         if (Config.seedCheck && ((BiomeManagerAccessor) mc.level.getBiomeManager()).lbf$hashedSeed()
                 != BiomeManager.obfuscateSeed(Config.seed)) {
-            enabled = false;
-            say(mc, "This server's seed doesn't match (/lbf seedcheck if the server fakes it).");
+            reset();
+            warn(mc, "This world's seed doesn't match (/lbf seedcheck if the server fakes it).");
             return;
         }
 
-        // one chunk per step, walking the square around the player
-        int r = Config.range, side = r * 2 + 1;
+        LocalServer.ensure(Config.seed);
+
+        // one chunk per tick: new ones first (nearest first), then re-check old ones
+        int r = mc.options.getEffectiveRenderDistance(), side = r * 2 + 1;
         int px = mc.player.getBlockX() >> 4, pz = mc.player.getBlockZ() >> 4;
-        int i = cursor++ % (side * side);
-        int cx = px + i % side - r, cz = pz + i / side - r;
-        LevelChunk chunk = mc.level.getChunkSource().getChunkNow(cx, cz);
-        long id = ((long) cx << 32) | (cz & 0xFFFFFFFFL);
-        Reference.Data ref = chunk == null ? null : Reference.load(mc.level.dimension(), cx, cz);
-        if (ref == null) found.remove(id);
-        else found.put(id, Comparer.compare(chunk, ref, cx, cz));
+        LevelChunk next = null;
+        int nx = 0, nz = 0, best = Integer.MAX_VALUE;
+        for (int cx = px - r; cx <= px + r; cx++) {
+            for (int cz = pz - r; cz <= pz + r; cz++) {
+                int d = (cx - px) * (cx - px) + (cz - pz) * (cz - pz);
+                if (d >= best || found.containsKey(id(cx, cz))) continue;
+                LevelChunk chunk = mc.level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                if (!Files.exists(Reference.file(mc.level.dimension(), cx, cz))) {
+                    ask(mc, cx, cz);
+                    continue;
+                }
+                next = chunk; nx = cx; nz = cz; best = d;
+            }
+        }
+        if (next == null) {
+            int i = cursor++ % (side * side);
+            nx = px + i % side - r;
+            nz = pz + i / side - r;
+            if (found.containsKey(id(nx, nz))) next = mc.level.getChunkSource().getChunkNow(nx, nz);
+        }
+        if (next != null) {
+            Reference.Data ref = Reference.load(mc.level.dimension(), nx, nz);
+            if (ref != null) found.put(id(nx, nz), Comparer.compare(next, ref, nx, nz));
+        }
 
         if (ticks % 20 == 0) {
             found.keySet().removeIf(k -> Math.abs((int) (k >> 32) - px) > r || Math.abs((int) (long) k - pz) > r);

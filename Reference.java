@@ -15,6 +15,10 @@ final class Reference {
         return Config.DIR.resolve("ref/" + Config.seed + "/" + dim.identifier().getPath() + "/" + cx + "_" + cz + ".bin");
     }
 
+    static Path request(ResourceKey<Level> dim, int cx, int cz) {
+        return Config.DIR.resolve("requests/" + Config.seed + "/" + dim.identifier().getPath() + "/" + cx + "_" + cz);
+    }
+
     static void save(LevelChunk chunk, ResourceKey<Level> dim, int cx, int cz, int minY, int maxY) throws IOException {
         Path f = file(dim, cx, cz);
         Files.createDirectories(f.getParent());

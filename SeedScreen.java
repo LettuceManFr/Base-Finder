@@ -1,0 +1,99 @@
+package com.lettuce.basefinder;
+
+import com.lettuce.basefinder.mixin.BiomeManagerAccessor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.OptionalLong;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+final class SeedScreen extends Screen {
+    private final Consumer<Long> onSeed;
+    private final Runnable onToggle;
+    private final Supplier<Boolean> enabled;
+    private EditBox box;
+    private StringWidget reads, server, generator;
+
+    SeedScreen(Consumer<Long> onSeed, Runnable onToggle, Supplier<Boolean> enabled) {
+        super(Component.literal("Lettuce Base Finder"));
+        this.onSeed = onSeed;
+        this.onToggle = onToggle;
+        this.enabled = enabled;
+    }
+
+    @Override
+    protected void init() {
+        int x = width / 2 - 100, y = height / 2 - 50;
+        addRenderableWidget(new StringWidget(x, y, 200, 12, title, font));
+        box = new EditBox(font, x, y + 20, 200, 20, Component.literal("Seed"));
+        box.setMaxLength(256);
+        if (Config.hasSeed) box.setValue(Long.toString(Config.seed));
+        addRenderableWidget(box);
+        setInitialFocus(box);
+        // same rules as the world creation screen: numbers or text
+        addRenderableWidget(Button.builder(Component.literal("Use this seed"), b ->
+                WorldOptions.parseSeed(box.getValue()).ifPresent(seed -> {
+                    onSeed.accept(seed);
+                })).bounds(x, y + 46, 200, 20).build());
+        addRenderableWidget(Button.builder(label(), b -> {
+            onToggle.run();
+            b.setMessage(label());
+        }).bounds(x, y + 70, 200, 20).build());
+        reads = line(y + 98);
+        server = line(y + 112);
+        generator = line(y + 126);
+        tick();
+    }
+
+    @Override
+    public void tick() {
+        OptionalLong typed = WorldOptions.parseSeed(box.getValue());
+        if (typed.isEmpty()) {
+            set(reads, "Type a seed");
+            set(server, "");
+            set(generator, "");
+            return;
+        }
+        long seed = typed.getAsLong();
+        boolean saved = Config.hasSeed && Config.seed == seed;
+        set(reads, "Reads as " + seed + (saved ? " (in use)" : " (not saved)"));
+        if (minecraft.level == null) set(server, "");
+        else set(server, ((BiomeManagerAccessor) minecraft.level.getBiomeManager()).lbf$hashedSeed()
+                == BiomeManager.obfuscateSeed(seed) ? "Server: seed matches" : "Server: seed does NOT match");
+        set(generator, "Generator: " + generatorState(seed));
+    }
+
+    private static String generatorState(long seed) {
+        Path f = Config.DIR.resolve("generator.txt");
+        try {
+            if (System.currentTimeMillis() - Files.getLastModifiedTime(f).toMillis() > 15_000) return LocalServer.status;
+            return Files.readString(f).trim().equals(Long.toString(seed)) ? "same seed" : "DIFFERENT seed";
+        } catch (IOException e) {
+            return LocalServer.status;
+        }
+    }
+
+    private static void set(StringWidget w, String text) {
+        w.setMessage(Component.literal(text));
+    }
+
+    private StringWidget line(int y) {
+        return addRenderableWidget(new StringWidget(width / 2 - 130, y, 260, 12, Component.empty(), font));
+    }
+
+    private Component label() {
+        return Component.literal("Scanning: " + (enabled.get() ? "ON" : "OFF"));
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
