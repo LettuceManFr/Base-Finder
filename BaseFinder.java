@@ -29,9 +29,8 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 
 // im gay asf
 public final class BaseFinder implements ClientModInitializer {
-    private static final int MAX_DRAWN = 2500;
     private final Map<Long, List<Comparer.Hit>> found = new HashMap<>();
-    private List<Comparer.Hit> drawn = List.of();
+    private Mesh mesh = Mesh.build(List.of());
     private boolean enabled = true, warned;
     private Object lastLevel;
     private int ticks, cursor;
@@ -59,10 +58,7 @@ public final class BaseFinder implements ClientModInitializer {
 
         LevelRenderEvents.BEFORE_GIZMOS.register(context -> {
             if (!enabled) return;
-            for (Comparer.Hit h : drawn) {
-                Gizmos.cuboid(new AABB(h.pos()),
-                        GizmoStyle.strokeAndFill(h.color(), 2f, (h.color() & 0x00FFFFFF) | 0x40000000)).setAlwaysOnTop();
-            }
+            mesh.draw();
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(literal("lbf")
@@ -95,7 +91,7 @@ public final class BaseFinder implements ClientModInitializer {
 
     private void reset() {
         found.clear();
-        drawn = List.of();
+        mesh = Mesh.build(List.of());
         cursor = 0;
     }
 
@@ -141,7 +137,7 @@ public final class BaseFinder implements ClientModInitializer {
         LocalServer.ensure(Config.seed);
 
         // one chunk per tick: new ones first (nearest first), then re-check old ones
-        int r = mc.options.getEffectiveRenderDistance(), side = r * 2 + 1;
+        int r = Math.min(Config.range, mc.options.getEffectiveRenderDistance()), side = r * 2 + 1;
         int px = mc.player.getBlockX() >> 4, pz = mc.player.getBlockZ() >> 4;
         LevelChunk next = null;
         int nx = 0, nz = 0, best = Integer.MAX_VALUE;
@@ -177,7 +173,7 @@ public final class BaseFinder implements ClientModInitializer {
             List<Comparer.Hit> all = new ArrayList<>();
             found.values().forEach(all::addAll);
             all.sort(Comparator.comparingDouble(h -> h.pos().distSqr(mc.player.blockPosition())));
-            drawn = List.copyOf(all.subList(0, Math.min(MAX_DRAWN, all.size())));
+            mesh = Mesh.build(all);
         }
     }
 }

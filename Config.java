@@ -12,6 +12,7 @@ final class Config {
     static boolean hasSeed, seedCheck = true;
     static int minY = 8;
     static boolean added = true, missing = true, swapped = true, dirt = true, sand = true, trees = false, caves = false;
+    static int maxY = 319, range = 16, minSize = 3, opacity = 25;
 
     // if ur reading this go outside
     static void load() {
@@ -25,6 +26,10 @@ final class Config {
             sand = flag(p, "sand", true);
             trees = flag(p, "trees", false);
             caves = flag(p, "caves", false);
+            maxY = Integer.parseInt(p.getProperty("maxY", "319"));
+            range = Integer.parseInt(p.getProperty("range", "16"));
+            minSize = Integer.parseInt(p.getProperty("minSize", "3"));
+            opacity = Integer.parseInt(p.getProperty("opacity", "25"));
             hasSeed = p.containsKey("seed");
             seed = Long.parseLong(p.getProperty("seed", "0"));
             seedCheck = Boolean.parseBoolean(p.getProperty("seedCheck", "true"));
@@ -47,6 +52,10 @@ final class Config {
         p.setProperty("sand", Boolean.toString(sand));
         p.setProperty("trees", Boolean.toString(trees));
         p.setProperty("caves", Boolean.toString(caves));
+        p.setProperty("maxY", Integer.toString(maxY));
+        p.setProperty("range", Integer.toString(range));
+        p.setProperty("minSize", Integer.toString(minSize));
+        p.setProperty("opacity", Integer.toString(opacity));
         p.setProperty("minY", Integer.toString(minY));
         try {
             Files.createDirectories(DIR);

@@ -58,6 +58,12 @@ final class SeedScreen extends Screen {
         toggle(side, y + 124, "Trees", () -> Config.trees, () -> Config.trees = !Config.trees);
         toggle(side, y + 148, "Sand", () -> Config.sand, () -> Config.sand = !Config.sand);
         toggle(side, y + 172, "Caves", () -> Config.caves, () -> Config.caves = !Config.caves);
+        int left = width / 2 - 234;
+        addRenderableWidget(new ValueSlider(left, y + 20, "Min Y", -64, 319, Config.minY, v -> Config.minY = v));
+        addRenderableWidget(new ValueSlider(left, y + 44, "Max Y", -64, 319, Config.maxY, v -> Config.maxY = v));
+        addRenderableWidget(new ValueSlider(left, y + 68, "Chunks", 2, 32, Config.range, v -> Config.range = v));
+        addRenderableWidget(new ValueSlider(left, y + 92, "Min size", 1, 30, Config.minSize, v -> Config.minSize = v));
+        addRenderableWidget(new ValueSlider(left, y + 116, "Fill %", 0, 80, Config.opacity, v -> Config.opacity = v));
         reads = line(y + 98);
         server = line(y + 112);
         generator = line(y + 126);
@@ -86,6 +92,13 @@ final class SeedScreen extends Screen {
 
     private static Component onOff(String name, boolean on) {
         return Component.literal(name + ": " + (on ? "ON" : "OFF"));
+    }
+
+    // sliders apply when the menu closes, so dragging doesn't restart the scan constantly
+    @Override
+    public void removed() {
+        Config.save();
+        onFilter.run();
     }
 
     @Override

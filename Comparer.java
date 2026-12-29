@@ -90,7 +90,7 @@ final class Comparer {
         List<Hit> hits = new ArrayList<>();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         // i have eaten only crackers today
-        for (int y = Math.max(ref.minY(), Config.minY); y <= ref.maxY(); y++) {
+        for (int y = Math.max(ref.minY(), Config.minY); y <= Math.min(ref.maxY(), Config.maxY); y++) {
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
                     int i = ((y - ref.minY()) * 16 + z) * 16 + x;
