@@ -7,6 +7,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Put files where they go
+        run: |
+          J=src/main/java/com/lettuce/basefinder
+          R=src/main/resources
+          mkdir -p $J/mixin $R/assets/lettucebasefinder/lang
+          mv BiomeManagerAccessor.java $J/mixin/
+          mv *.java $J/
+          mv fabric.mod.json lettucebasefinder.mixins.json $R/
+          mv en_us.json $R/assets/lettucebasefinder/lang/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
