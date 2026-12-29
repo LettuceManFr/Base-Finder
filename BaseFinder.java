@@ -23,6 +23,9 @@ import org.lwjgl.glfw.GLFW;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import net.minecraft.core.BlockPos;
 
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
@@ -31,6 +34,16 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 public final class BaseFinder implements ClientModInitializer {
     private final Map<Long, List<Comparer.Hit>> found = new HashMap<>();
     private Mesh mesh = Mesh.build(List.of());
+    // heavy stuff happens here so the game thread doesnt have to
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "Lettuce Base Finder");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+    private final Map<Long, Integer> retryAt = new HashMap<>();
+    private boolean comparing, meshing;
+    private int epoch;
     private boolean enabled = true, warned;
     private Object lastLevel;
     private int ticks, cursor;
@@ -86,13 +99,92 @@ public final class BaseFinder implements ClientModInitializer {
     }
 
     private static void say(Minecraft mc, String text) {
-        if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[Lettuce] " + text));
+        if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[Lettuce Base Finder] " + text));
     }
 
     private void reset() {
         found.clear();
         mesh = Mesh.build(List.of());
         cursor = 0;
+        epoch++;
+        retryAt.clear();
+    }
+
+    private static int distance(int dx, int dz) {
+        return Math.max(Math.abs(dx), Math.abs(dz));
+    }
+
+    /** New chunks first (nearest first), then re-check old ones. */
+    private void scanNext(Minecraft mc, int px, int pz, int near, int far) {
+        var dim = mc.level.dimension();
+        LevelChunk next = null;
+        int nx = 0, nz = 0, best = Integer.MAX_VALUE;
+        for (int cx = px - far; cx <= px + far; cx++) {
+            for (int cz = pz - far; cz <= pz + far; cz++) {
+                int d = (cx - px) * (cx - px) + (cz - pz) * (cz - pz);
+                long key = id(cx, cz);
+                if (d >= best || distance(cx - px, cz - pz) < near || found.containsKey(key)
+                        || retryAt.getOrDefault(key, 0) > ticks) continue;
+                LevelChunk chunk = mc.level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                if (!Files.exists(Reference.file(dim, cx, cz))) {
+                    ask(mc, cx, cz);
+                    retryAt.put(key, ticks + 40); // looking at the disk every tick is slow
+                    continue;
+                }
+                next = chunk; nx = cx; nz = cz; best = d;
+            }
+        }
+        if (next == null) {
+            if (ticks % 10 != 0) return;
+            int side = far * 2 + 1, i = cursor++ % (side * side);
+            nx = px + i % side - far;
+            nz = pz + i / side - far;
+            if (found.containsKey(id(nx, nz))) next = mc.level.getChunkSource().getChunkNow(nx, nz);
+        }
+        if (next == null) return;
+        LevelChunk chunk = next;
+        int cx = nx, cz = nz, started = epoch;
+        comparing = true;
+        worker.execute(() -> {
+            List<Comparer.Hit> result = null;
+            try {
+                Reference.Data ref = Reference.load(dim, cx, cz);
+                if (ref != null) result = Comparer.compare(chunk, ref, cx, cz);
+            } catch (RuntimeException e) {
+                e.printStackTrace(); // chunk changed under us, it gets another go later
+            }
+            List<Comparer.Hit> hits = result;
+            mc.execute(() -> {
+                comparing = false;
+                if (started == epoch && hits != null) found.put(id(cx, cz), hits);
+            });
+        });
+    }
+
+    private void remesh(Minecraft mc, int px, int pz, int near, int far) {
+        found.keySet().removeIf(k -> distance((int) (k >> 32) - px, (int) (long) k - pz) > far);
+        List<Comparer.Hit> all = new ArrayList<>();
+        found.forEach((k, hits) -> {
+            if (distance((int) (k >> 32) - px, (int) (long) k - pz) >= near) all.addAll(hits);
+        });
+        BlockPos from = mc.player.blockPosition();
+        int started = epoch;
+        meshing = true;
+        worker.execute(() -> {
+            Mesh built = null;
+            try {
+                all.sort(Comparator.comparingDouble(h -> h.pos().distSqr(from)));
+                built = Mesh.build(all);
+            } catch (RuntimeException e) {
+                e.printStackTrace();
+            }
+            Mesh result = built;
+            mc.execute(() -> {
+                meshing = false;
+                if (started == epoch && result != null) mesh = result;
+            });
+        });
     }
 
     private static long id(int cx, int cz) {
@@ -136,44 +228,10 @@ public final class BaseFinder implements ClientModInitializer {
 
         LocalServer.ensure(Config.seed);
 
-        // one chunk per tick: new ones first (nearest first), then re-check old ones
-        int r = Math.min(Config.range, mc.options.getEffectiveRenderDistance()), side = r * 2 + 1;
+        int far = Math.min(Config.far, mc.options.getEffectiveRenderDistance());
+        int near = Math.min(Config.near, far);
         int px = mc.player.getBlockX() >> 4, pz = mc.player.getBlockZ() >> 4;
-        LevelChunk next = null;
-        int nx = 0, nz = 0, best = Integer.MAX_VALUE;
-        for (int cx = px - r; cx <= px + r; cx++) {
-            // i shud be asleep rn
-            for (int cz = pz - r; cz <= pz + r; cz++) {
-                int d = (cx - px) * (cx - px) + (cz - pz) * (cz - pz);
-                if (d >= best || found.containsKey(id(cx, cz))) continue;
-                LevelChunk chunk = mc.level.getChunkSource().getChunkNow(cx, cz);
-                if (chunk == null) continue;
-                if (!Files.exists(Reference.file(mc.level.dimension(), cx, cz))) {
-                    ask(mc, cx, cz);
-                    continue;
-                }
-                next = chunk; nx = cx; nz = cz; best = d;
-            }
-        }
-        // note to self: buy monstor
-        if (next == null) {
-            int i = cursor++ % (side * side);
-            nx = px + i % side - r;
-            nz = pz + i / side - r;
-            if (found.containsKey(id(nx, nz))) next = mc.level.getChunkSource().getChunkNow(nx, nz);
-        }
-        // it werks on my machine (i havnt tried)
-        if (next != null) {
-            Reference.Data ref = Reference.load(mc.level.dimension(), nx, nz);
-            if (ref != null) found.put(id(nx, nz), Comparer.compare(next, ref, nx, nz));
-        }
-
-        if (ticks % 20 == 0) {
-            found.keySet().removeIf(k -> Math.abs((int) (k >> 32) - px) > r || Math.abs((int) (long) k - pz) > r);
-            List<Comparer.Hit> all = new ArrayList<>();
-            found.values().forEach(all::addAll);
-            all.sort(Comparator.comparingDouble(h -> h.pos().distSqr(mc.player.blockPosition())));
-            mesh = Mesh.build(all);
-        }
+        if (!comparing && ticks % 2 == 0) scanNext(mc, px, pz, near, far);
+        if (!meshing && ticks % 30 == 0) remesh(mc, px, pz, near, far);
     }
 }

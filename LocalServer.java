@@ -89,7 +89,7 @@ final class LocalServer {
                     + "\nlevel-name=world-" + wanted
                     + "\nserver-ip=127.0.0.1\nserver-port=25599\npause-when-empty-seconds=-1\n");
             process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                    "-Xmx2G", "-Dlbf.parent=" + ProcessHandle.current().pid(),
+                    "-Xmx1500M", "-XX:ActiveProcessorCount=2", "-Dlbf.parent=" + ProcessHandle.current().pid(),
                     "-jar", "fabric-server-launch.jar", "nogui")
                     .directory(DIR.toFile())
                     .redirectErrorStream(true)

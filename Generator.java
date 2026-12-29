@@ -46,7 +46,7 @@ public final class Generator implements DedicatedServerModInitializer {
         try (DirectoryStream<Path> files = Files.newDirectoryStream(dir)) {
             for (Path f : files) {
                 batch.add(f);
-                if (batch.size() == 2) break;
+                if (batch.size() == 1) break;
             }
         // bro what
         } catch (IOException e) {
